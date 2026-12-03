@@ -1,0 +1,20 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install jq shellcheck
+      - run: npm install --global @openai/codex@0.173.0
+      - name: ShellCheck
+        run: shellcheck statusline.sh install.sh uninstall.sh test/run.sh
+      - name: Tests
+        run: test/run.sh

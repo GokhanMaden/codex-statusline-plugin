@@ -1,0 +1,15 @@
+{
+  "thread": {
+    "model": {"display_name": "GPT-6.2", "reasoning_level": "high"},
+    "workspace": {"cwd": "/workspace/demo"},
+    "usage": {"context": {"used_percentage": 35}}
+  },
+  "account": {
+    "rate_limits": [
+      {"limit_id": "unrelated", "primary_limit": {"window_minutes": 300, "used_percent": 99}},
+      {"limit_id": "codex",
+       "primary_limit": {"window_minutes": 10080, "used_percent": 84.29, "resets_at": 1796366060},
+       "secondary_limit": {"window_minutes": 300, "used_percent": 52.15, "resets_at": 1796279660}}
+    ]
+  }
+}

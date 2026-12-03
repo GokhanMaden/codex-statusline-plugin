@@ -1,0 +1,6 @@
+status-model GPT-6.2
+plain high
+yellow 5h 52.2% ↻1h1m
+red 7d 84.3% ↻1d1h
+green ████░░░░░░ 35%
+status-path /workspace/demo
