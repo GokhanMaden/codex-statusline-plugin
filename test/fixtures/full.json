@@ -1,7 +1,8 @@
 {
   "thread": {
     "model": {"display_name": "GPT-6.2", "reasoning_level": "high"},
-    "workspace": {"cwd": "/workspace/demo"},
+    "agent": {"state": "thinking"},
+    "workspace": {"cwd": "/fixture/home/demo"},
     "usage": {"context": {"used_percentage": 35}}
   },
   "account": {

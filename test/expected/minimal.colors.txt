@@ -1,1 +1,1 @@
-status-model Codex
+primary bold Codex

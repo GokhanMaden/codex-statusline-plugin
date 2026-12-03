@@ -14,7 +14,7 @@ git_ttl=$((10#$git_ttl))
 cached_dir=''
 cached_at=0
 git_label=''
-git_color='status-branch'
+git_color='cyan'
 
 git_status() {
   local dir=$1 now=$2 status line branch='' oid='' dirty='' ahead=0 behind=0
@@ -24,7 +24,7 @@ git_status() {
   cached_dir=$dir
   cached_at=$now
   git_label=''
-  git_color='status-branch'
+  git_color='cyan'
   [[ $dir == /* ]] || return
   status=$(git -C "$dir" --no-optional-locks status --porcelain=v2 --branch --untracked-files=no 2>/dev/null) || return
   while IFS= read -r line; do
@@ -60,33 +60,58 @@ while IFS= read -r request || [[ -n $request ]]; do
         explode | map(select(. >= 32 and (. < 127 or . >= 160))) | .[:240] | implode
       else null end;
     def span($color; $text): {type:"text",props:{color:$color},children:[$text]};
+    def muted($text): span("#808080"; $text);
+    def separator: muted("·");
+    def group($children):
+      {type:"row",props:{gap:1,wrap:"wrap"},children:[
+        $children | to_entries[] | (if .key > 0 then separator else empty end), .value
+      ]};
+    def cwd_label:
+      (env.HOME // "" | rtrimstr("/")) as $home
+      | strings | select(length > 0)
+      | if $home != "" and . == $home then "~"
+        elif $home != "" and startswith($home + "/") then "~" + ltrimstr($home)
+        else . end
+      | safe;
     def level: if . >= 80 then "red" elif . >= 50 then "yellow" else "green" end;
     def clock: ((env.CODEX_STATUSLINE_NOW | tonumber?) // now) | floor;
     def duration:
       [((. / 86400) | floor), ((. / 3600 | floor) % 24), ((. / 60 | floor) % 60)]
       | if .[0] > 0 then "\(.[0])d\(.[1])h"
-        elif .[1] > 0 then "\(.[1])h\(.[2])m" else "\(.[2])m" end;
+        elif .[1] > 0 then "\(.[1])h\(("0" + (.[2] | tostring))[-2:])m"
+        else "\(.[2])m" end;
     def limit($minutes; $label; $now):
       first(.[]? | select(.limit_id == "codex") | (.primary_limit,.secondary_limit)
         | select(.window_minutes == $minutes and (.used_percent | type) == "number"))
-      | span((.used_percent | level);
-          "\($label) \(.used_percent * 10 | round / 10)%"
-          + (if (.resets_at | type) == "number"
-             then " ↻\([.resets_at - $now, 0] | max | duration)" else "" end));
+      | {type:"text",children:[
+          muted($label + " "),
+          span((.used_percent | level); "\(.used_percent * 10 | round / 10)%"),
+          (if (.resets_at | type) == "number" then
+            muted(" ↻\([.resets_at - $now, 0] | max | duration)")
+           else empty end)
+        ]};
     def footer($now):
       .thread as $thread
-      | {type:"row",props:{gap:2,wrap:"wrap"},children:[
-          span("status-model"; (($thread.model.display_name | safe) // ($thread.model.id | safe) // "Codex")),
-          (($thread.model.reasoning_level | safe) // empty),
+      | (($thread.workspace.cwd | cwd_label) // null) as $cwd
+      | group([
+        group([
+          (span("primary"; (($thread.model.display_name | safe) // ($thread.model.id | safe) // "Codex"))
+          | .props.weight = "bold"),
+          (($thread.model.reasoning_level | safe | select(. != "")) // empty | span("primary"; .)),
+          (if $thread.agent.state == "thinking" then span("magenta"; "think") else empty end),
           (.account.rate_limits | limit(300; "5h"; $now)),
-          (.account.rate_limits | limit(10080; "7d"; $now)),
+          (.account.rate_limits | limit(10080; "7d"; $now))
+        ]),
+        ([
           ($thread.usage.context.used_percentage | numbers | round
             | . as $used | ([$used,0] | max | [.,100] | min) as $bounded
             | ((($bounded + 5) / 10 | floor) | if . == 0 and $bounded > 0 then 1 else . end) as $filled
             | span(($bounded | level); "█" * $filled + "░" * (10 - $filled) + " \($used)%")),
-          (($thread.workspace.cwd | safe) // empty | span("status-path"; .)),
-          (if $git == 1 then span("status-branch"; $marker) else empty end)
-        ]};
+          ($cwd // empty | span("blue"; .)),
+          (if $git == 1 and ($thread.workspace.cwd | strings | startswith("/")) == true
+           then span("cyan"; $marker) else empty end)
+        ] | select(length > 0) | group(.))
+      ]);
     def tool: {name:"statusline",title:"Codex Statusline",description:"Display the current Codex session in the footer.",
       inputSchema:{type:"object",properties:{}},
       _meta:{"openai/ui":{entrypoints:[{type:"statusline",resourceUri:uri}]}}};
@@ -127,14 +152,14 @@ while IFS= read -r request || [[ -n $request ]]; do
     before=${reply%"$marker"*}
     after=${reply#"$before$marker"}
     if [[ -z $git_label ]]; then
-      # Drop the entire final span, including its preceding comma if any.
-      prefix=',{\"type\":\"text\",\"props\":{\"color\":\"status-branch\"},\"children\":[\"'
+      # Drop the Git span with its separator when there is no branch.
+      prefix=',{\"type\":\"text\",\"props\":{\"color\":\"#808080\"},\"children\":[\"·\"]},{\"type\":\"text\",\"props\":{\"color\":\"cyan\"},\"children\":[\"'
       before=${before%"$prefix"}
       suffix='\"]}'
       after=${after#"$suffix"}
     else
       if [[ $git_color == yellow ]]; then
-        color_suffix='\"status-branch\"},\"children\":[\"'
+        color_suffix='\"cyan\"},\"children\":[\"'
         yellow_suffix='\"yellow\"},\"children\":[\"'
         before=${before%"$color_suffix"}$yellow_suffix
       fi

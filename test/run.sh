@@ -26,9 +26,39 @@ render() {
 
 for fixture in "$root"/test/fixtures/*.json; do
   name=$(basename "$fixture" .json)
-  tree=$(render < "$fixture")
-  check "$name" "$(jq -r '[.children[] | if type == "string" then . else .children[0] end] | join(" | ")' <<< "$tree")"
-  check "$name.colors" "$(jq -r '.children[] | if type == "string" then "plain " + . else .props.color + " " + .children[0] end' <<< "$tree")"
+  tree=$(HOME=/fixture/home render < "$fixture")
+  jq -e '.type == "row" and .props.wrap == "wrap"
+    and all(.children[] | select(.type == "row"); .props.wrap == "wrap")' >/dev/null <<< "$tree"
+  check "$name" "$(jq -r '
+    def plain_text:
+      if type == "string" then .
+      else (if .type == "row" then " " * .props.gap else "" end) as $gap
+        | [.children[] | plain_text] | join($gap)
+      end;
+    plain_text' <<< "$tree")"
+  check "$name.colors" "$(jq -r '
+    recurse(.children[]? | objects) | select(.props.color != null)
+    | (.props.color + (if .props.weight == "bold" then " bold " else " " end)) + (.children[0] | gsub("^ +| +$"; ""))' <<< "$tree")"
+done
+
+for cwd in /fixture/home /fixture/home-other; do
+  expected=$cwd
+  [[ $cwd != /fixture/home ]] || expected='~'
+  jq -nc --arg cwd "$cwd" '{thread:{workspace:{cwd:$cwd}}}' |
+    HOME=/fixture/home render |
+    jq -e --arg expected "$expected" '.children[-1].children == [
+      {type:"text",props:{color:"blue"},children:[$expected]}
+    ]' >/dev/null
+done
+
+for threshold in '49 green' '50 yellow' '79 yellow' '80 red'; do
+  IFS=' ' read -r percent color <<< "$threshold"
+  jq -nc --argjson percent "$percent" '{
+    thread:{usage:{context:{used_percentage:$percent}}},
+    account:{rate_limits:[{limit_id:"codex",primary_limit:{window_minutes:300,used_percent:$percent}}]}
+  }' | render | jq -e --arg color "$color" '
+    .children[0].children[-1].children[1].props.color == $color
+    and .children[-1].children[0].props.color == $color' >/dev/null
 done
 
 printf '%s\n' '{"id":0,"method":"initialize"}' '{"method":"notifications/initialized"}' \
@@ -43,8 +73,9 @@ printf '%s\n' '{"id":0,"method":"initialize"}' '{"method":"notifications/initial
 repo="$work/source repo"
 g() { git -C "$repo" -c user.name=Tester -c user.email=test@example.invalid "$@"; }
 git_leaf() {
+  local color=${1:-cyan}
   jq -nc --arg cwd "$repo" '{thread:{workspace:{cwd:$cwd}}}' | render |
-    jq -er '.children[-1] | select(.props.color == "status-branch" or .props.color == "yellow") | .children[0]'
+    jq -er --arg color "$color" '.children[-1].children[-1] | select(.props.color == $color) | .children[0]'
 }
 
 mkdir "$repo"
@@ -54,7 +85,7 @@ g add tracked
 g commit -qm initial
 check git-clean "$(git_leaf)"
 printf 'second\n' >> "$repo/tracked"
-check git-dirty "$(git_leaf)"
+check git-dirty "$(git_leaf yellow)"
 g clone -q . "$work/clone"
 repo="$work/clone"
 g commit -q --allow-empty -m ahead

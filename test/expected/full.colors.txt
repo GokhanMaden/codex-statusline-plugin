@@ -1,6 +1,17 @@
-status-model GPT-6.2
-plain high
-yellow 5h 52.2% ↻1h1m
-red 7d 84.3% ↻1d1h
+primary bold GPT-6.2
+#808080 ·
+primary high
+#808080 ·
+magenta think
+#808080 ·
+#808080 5h
+yellow 52.2%
+#808080 ↻1h01m
+#808080 ·
+#808080 7d
+red 84.3%
+#808080 ↻1d1h
+#808080 ·
 green ████░░░░░░ 35%
-status-path /workspace/demo
+#808080 ·
+blue ~/demo

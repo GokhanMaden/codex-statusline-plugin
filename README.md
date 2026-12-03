@@ -2,13 +2,20 @@
 
 A custom footer for Codex CLI on macOS. It shows the model and reasoning level,
 five-hour and weekly usage with reset countdowns, context usage, the working
-directory, and Git status.
+directory, and Git status. A purple `think` label appears while Codex
+reports that state.
 
-![Codex Statusline in the terminal](docs/screenshot.png)
+![Codex Statusline in the terminal with sample usage data](docs/screenshot.png)
 
-Context and quota indicators turn yellow at 50% and red at 80%. Missing usage
-data is skipped. In Git repositories, `*` marks tracked changes and `↑n` or
-`↓n` shows how far the current branch is ahead of or behind its upstream.
+The footer groups model and limits separately from context and workspace details.
+Codex 0.173.0 displays the footer on one line and truncates it with an ellipsis
+in narrow terminals. Paths under your home directory start with `~`.
+Context and quota indicators turn yellow at 50% and red at 80%.
+The model name is bold. Middle dots, quota window labels, and reset countdowns
+are gray. Paths are blue, clean branches are cyan, and dirty branches are yellow.
+The context bar appears when Codex reports a measurement for the thread.
+In Git repositories, `*` marks tracked changes and `↑n` or `↓n` shows how far
+the current branch is ahead of or behind its upstream.
 
 ## Requirements
 
