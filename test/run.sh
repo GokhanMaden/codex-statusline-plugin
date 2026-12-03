@@ -4,7 +4,12 @@ set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 work=$(mktemp -d)
 # Keep this isolated directory available for debugging if an assertion fails.
-trap 'status=$?; if [[ $status != 0 ]]; then printf "Test files: %s\n" "$work" >&2; fi' EXIT
+report_failure() {
+  if [[ $1 != 0 ]]; then
+    printf 'Test files: %s\n' "$work" >&2
+  fi
+}
+trap 'report_failure "$?"' EXIT
 export CODEX_HOME="$work/codex home" CODEX_STATUSLINE_NOW=1796276000
 export CODEX_STATUSLINE_GIT_TTL=0 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
 unset CODEX_STATUSLINE_FORCE

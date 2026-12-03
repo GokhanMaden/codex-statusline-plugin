@@ -50,9 +50,11 @@ git_status() {
 
 while IFS= read -r request || [[ -n $request ]]; do
   {
-    IFS= read -r -d '' cwd &&
-      IFS= read -r now &&
-      IFS= read -r reply || continue
+    if ! IFS= read -r -d '' cwd ||
+      ! IFS= read -r now ||
+      ! IFS= read -r reply; then
+      continue
+    fi
   } < <(printf '%s\n' "$request" | jq -Rr --arg marker "$marker" --argjson git "$git_enabled" '
     def uri: "ui://codex-statusline/footer";
     def safe:
